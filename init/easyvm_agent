@@ -1,0 +1,46 @@
+#!/bin/sh
+# PROVIDE: easyvm_agent
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+#
+# rc.d script for FreeBSD and NetBSD. Install to /usr/local/etc/rc.d/easyvm_agent (FreeBSD) or
+# /etc/rc.d/easyvm_agent (NetBSD), then add `easyvm_agent_enable="YES"` to /etc/rc.conf.
+#
+# It MUST run as root - it runs mount/mkfs/newfs/zpool/chroot on the target disk. rc.d starts
+# `command` as root by default, so no `user=` / `su` is named on purpose.
+
+. /etc/rc.subr
+
+name="easyvm_agent"
+rcvar="easyvm_agent_enable"
+
+: ${easyvm_agent_enable:="NO"}
+: ${easyvm_agent_port:="47590"}
+
+command="/usr/local/bin/easyvm-agent"
+# NETBSD: /usr/local/bin is the pkgsrc prefix too, so the same path holds; adjust if it is elsewhere.
+[ -x "/usr/local/bin/easyvm-agent" ] || command="/usr/pkg/bin/easyvm-agent"
+
+pidfile="/var/run/${name}.pid"
+
+start_cmd="${name}_start"
+stop_cmd="${name}_stop"
+
+easyvm_agent_start()
+{
+    echo "Starting ${name}."
+    /usr/bin/env AGENT_PORT="${easyvm_agent_port}" AGENT_TOKEN="${easyvm_agent_token}" \
+        ${command} -port "${easyvm_agent_port}" > /var/log/${name}.log 2>&1 &
+    echo $! > ${pidfile}
+}
+
+easyvm_agent_stop()
+{
+    if [ -f ${pidfile} ]; then
+        kill "$(cat ${pidfile})" 2>/dev/null
+        rm -f ${pidfile}
+    fi
+}
+
+load_rc_config $name
+run_rc_command "$1"

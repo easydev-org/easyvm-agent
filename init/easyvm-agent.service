@@ -1,0 +1,17 @@
+[Unit]
+Description=easyvm-agent - HTTP agent for host-side disk editing (runs as root)
+After=network.target
+
+[Service]
+# ROOT, ALWAYS: the agent runs mount/mkfs/newfs/zpool/chroot on the attached target disk, every one a
+# root operation. It does not drop privileges - that IS its job in an appliance image.
+User=root
+Environment=AGENT_PORT=47590
+# AGENT_TOKEN is injected by the image build (a per-image secret) or the launcher. If unset the agent
+# listens without a token but the qemu user-net forward binds 127.0.0.1, so only the host reaches it.
+ExecStart=/usr/local/bin/easyvm-agent -port ${AGENT_PORT}
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

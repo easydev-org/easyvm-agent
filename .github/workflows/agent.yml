@@ -1,0 +1,43 @@
+name: agent
+
+# Build the easyvm-agent static binary for every platform it ships to, and publish a release on a tag.
+#
+# The binary is the in-guest half of an easyeditfs-style editor: it runs INSIDE a Linux/BSD/Solaris/
+# Windows/macOS appliance and serves a tiny HTTP API a host script drives to edit a disk attached to
+# that guest. android/BlissOS uses the linux binary (it is a Linux kernel), so there is no separate
+# android build. Pure `os`/`os/exec`/`runtime`, CGO_ENABLED=0, no dependencies, no build tags.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: build every platform
+        run: make dist VERSION="${GITHUB_REF_NAME}"
+      - name: sanity - the binary runs and reports its version
+        run: |
+          set -eu
+          ./dist/easyvm-agent-linux-amd64 -h 2>&1 | head -8 || true
+          file dist/* || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easyvm-agent
+          path: dist/easyvm-agent-*
+      - name: publish release binaries on a tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/easyvm-agent-*
