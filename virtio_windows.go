@@ -19,9 +19,7 @@ package main
 // guest would expose a SYSTEM shell to its own users.
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -168,25 +166,3 @@ func runVirtioSerial(token string) error {
 	defer procCloseH.Call(uintptr(h))
 	return servePort(portReader{h: h}, portWriter{h: h}, token)
 }
-
-// servePort is the request loop. It is transport-agnostic - only the two io ends are Windows'.
-func servePort(in io.Reader, out io.Writer, token string) error {
-	s := newServer(token)
-	for {
-		var req Request
-		if err := ReadFrame(in, &req); err != nil {
-			if errors.Is(err, errBadFrame) {
-				// A frame the host cannot write is not worth answering on the same stream twice:
-				// say so once, then stop. The host will see the error and restart the connection.
-				_ = WriteFrame(out, Reply{ID: req.ID, OK: false,
-					Error: &ProtoErr{Code: ErrBadFrame, Message: err.Error()}})
-			}
-			return err
-		}
-		reply := s.handle(req)
-		if err := WriteFrame(out, reply); err != nil {
-			return err
-		}
-	}
-}
-

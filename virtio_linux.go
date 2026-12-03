@@ -30,7 +30,6 @@ package main
 // is the boundary. `os.Stat` is checked before open so a widened node is REFUSED, not trusted.
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -104,26 +103,6 @@ func checkPortPerms() error {
 			portPath, mode)
 	}
 	return nil
-}
-
-// servePort is the request loop. It is transport-agnostic - only the two io ends are Linux's, and
-// here they are the SAME *os.File (a character device reads and writes on one handle).
-func servePort(in io.Reader, out io.Writer, token string) error {
-	s := newServer(token)
-	for {
-		var req Request
-		if err := ReadFrame(in, &req); err != nil {
-			if errors.Is(err, errBadFrame) {
-				_ = WriteFrame(out, Reply{ID: req.ID, OK: false,
-					Error: &ProtoErr{Code: ErrBadFrame, Message: err.Error()}})
-			}
-			return err
-		}
-		reply := s.handle(req)
-		if err := WriteFrame(out, reply); err != nil {
-			return err
-		}
-	}
 }
 
 // silence the unused-import vet if time is only used in a future timeout; keep it referenced.
