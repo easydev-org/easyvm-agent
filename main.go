@@ -57,6 +57,9 @@ func main() {
 		`virtio-serial port \\.\Global\org.easyvm.agent.0 instead of HTTP; Windows only. This is `+
 		"the transport with no network at all: the host side is a unix socket the daemon owns, the "+
 		"guest side is a device node, and nothing on a wire can reach `exec`")
+	connect := flag.String("connect", "", "dial OUT to host:port and serve the easyvm-agent protocol "+
+		"over that TCP connection (the NAT-only reverse channel: the guest reaches the daemon by an "+
+		"ordinary outbound connection, and nothing can connect INTO the guest). Empty disables it")
 	flag.Parse()
 
 	if os.Geteuid() != 0 && runtime.GOOS != "windows" {
@@ -69,6 +72,17 @@ func main() {
 	if *serial {
 		if err := runVirtioSerial(*token); err != nil {
 			log.Fatalf("virtio-serial: %v", err)
+		}
+		return
+	}
+
+	// THE REVERSE CHANNEL (NAT-ONLY): DIAL OUT TO THE DAEMON AND SERVE THE PROTOCOL OVER THAT TCP
+	// CONNECTION. The pipeline is NAT-only, so the guest cannot be connected INTO; instead the guest
+	// opens an ordinary outbound connection to the daemon's bridge listener (172.30.0.1:47590) at
+	// boot. Nothing on the guest listens, and nothing on any network can reach `exec`.
+	if *connect != "" {
+		if err := runReverseConnect(*connect, *token); err != nil {
+			log.Fatalf("connect: %v", err)
 		}
 		return
 	}
@@ -116,7 +130,9 @@ func (a *agent) healthz(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /exec {"argv":["mkfs.ext4","-F","/dev/vdb"], "timeout":600}
-//      or {"sh":"mount /dev/vdb /mnt", "timeout":600}
+//
+//	or {"sh":"mount /dev/vdb /mnt", "timeout":600}
+//
 // runs the program as root and returns {code,stdout,stderr}.
 func (a *agent) exec(w http.ResponseWriter, r *http.Request) {
 	if !a.authOK(w, r) {
@@ -316,6 +332,7 @@ func envInt(k string, def int) int {
 	}
 	return def
 }
+
 // capped is an io.Writer that keeps at most `limit` bytes and silently drops the rest, so a chatty
 // command cannot OOM the appliance. It never returns a short write, so the child is never killed by
 // SIGPIPE for a full buffer - the bytes are read and discarded past the limit.
