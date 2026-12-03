@@ -53,10 +53,24 @@ func main() {
 	port := flag.Int("port", envInt("AGENT_PORT", defaultPort), "listen port (default $AGENT_PORT or 47590)")
 	addr := flag.String("addr", "0.0.0.0", "listen address")
 	token := flag.String("token", os.Getenv("AGENT_TOKEN"), "required X-Agent-Token (empty disables the check)")
+	serial := flag.Bool("virtio-serial", false, "serve the easyvm-agent protocol (proto.go) on the "+
+		`virtio-serial port \\.\Global\org.easyvm.agent.0 instead of HTTP; Windows only. This is `+
+		"the transport with no network at all: the host side is a unix socket the daemon owns, the "+
+		"guest side is a device node, and nothing on a wire can reach `exec`")
 	flag.Parse()
 
 	if os.Geteuid() != 0 && runtime.GOOS != "windows" {
 		log.Printf("WARNING: not running as root; mount/mkfs/chroot against the target will fail")
+	}
+
+	// THE virtio-serial TRANSPORT HAS NO NETWORK, which is the point: see proto.go for the protocol
+	// (ours - length-prefixed frames, jobs instead of pid polling) and virtio_windows.go for why its
+	// boundary is a device node rather than a TCP port.
+	if *serial {
+		if err := runVirtioSerial(*token); err != nil {
+			log.Fatalf("virtio-serial: %v", err)
+		}
+		return
 	}
 
 	mux := http.NewServeMux()

@@ -9,7 +9,7 @@ name: agent
 
 on:
   push:
-    branches: [main]
+    branches: [main, windows-virtio-serial]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
