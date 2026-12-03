@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"os"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -145,6 +147,15 @@ func (w portWriter) Write(p []byte) (int, error) {
 
 // runVirtioSerial is what main.go calls for `-virtio-serial`.
 func runVirtioSerial(token string) error {
+	// EVERY STARTUP FAILURE IS WRITTEN WHERE A HOST CAN READ IT. The task runs this with no console
+	// and no stdout, so `log.Fatalf` went nowhere when the first Windows leg tried it: the task said
+	// SUCCESS, the agent exited, and the only symptom was a timeout on the host. MEASURED - and the
+	// reason this file exists.
+	logTo := filepath.Join(os.Getenv("TEMP"), "easyvm-agent-run.log")
+	if f, err := os.OpenFile(logTo, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		log.SetOutput(f)
+		defer f.Close()
+	}
 	log.Printf("%s %s on the virtio-serial port %s (protocol v%d)",
 		protoName, version, portPath, protoVersion)
 	if err := hardenACL(); err != nil {
