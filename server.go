@@ -52,7 +52,7 @@ func (s *server) handle(req Request) Reply {
 			"name":       protoName,
 			"version":    version,
 			"protocol":   protoVersion,
-			"os":         "windows",
+			"os":         runtime.GOOS,
 			"privileged": isPrivileged(),
 			"ops":        []string{"ping", "info", "exec", "job", "kill", "file.get", "file.put", "shutdown"},
 		}}
