@@ -187,7 +187,12 @@ func (s *server) opExec(id uint64, b *agentpb.ExecRequest) *agentpb.Frame {
 		cmd.Dir = b.GetCwd()
 	}
 	if len(b.GetEnv()) > 0 {
-		cmd.Env = append(os.Environ(), b.GetEnv()...)
+		cmd.Env = append(shellEnv(), b.GetEnv()...)
+	} else {
+		// ALWAYS hand the child a usable environment: an agent started by `nohup` has no PATH, so
+		// bare tool names (getprop/settings/awk/...) would be 'command not found'. shellEnv() fills a
+		// PATH from the dirs that exist here (Android /system/bin, nixos /run/current-system/sw/bin, ...).
+		cmd.Env = shellEnv()
 	}
 	setNoWindow(cmd)
 	var stdout, stderr lockedBuf
