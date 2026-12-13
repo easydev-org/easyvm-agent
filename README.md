@@ -39,10 +39,13 @@ local binding is the security boundary, and the token is defence in depth.
 
 ```
 make            # ./easyvm-agent for the host
-make all        # linux, freebsd, netbsd amd64 -> dist/
+make all        # linux, freebsd, netbsd, openbsd, dragonfly, solaris, illumos amd64 -> dist/
 ```
 
-Static (`CGO_ENABLED=0`), no runtime dependencies, ~6 MB.
+Static (`CGO_ENABLED=0`), no runtime dependencies, ~6 MB. (Exception: Go links openbsd, solaris and
+illumos against the system libc — `libc.so`/`libpthread.so` on openbsd, `libc.so`/`libsocket.so`/
+`libsendfile.so` on solaris/illumos — because Go's linker uses external linking on those GOOS values.
+Those are base-system libraries, present on every target of that OS, so the binary still runs there.)
 
 ## Run (inside the appliance)
 
