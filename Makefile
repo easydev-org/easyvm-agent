@@ -9,12 +9,16 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 #                       build - it is the linux binary.
 #   windows amd64/arm64
 #   darwin  amd64/arm64 macOS
-#   freebsd, netbsd, openbsd, solaris  amd64  the BSD/Solaris appliances and targets
+#   freebsd, netbsd, openbsd, dragonfly, solaris, illumos  amd64  the BSD/Solaris/illumos appliances.
+#   dragonfly is a distinct GOOS (DragonFly ELF osabi, not FreeBSD) - the freebsd binary will NOT run
+#   on it ("ELF binary type 9 not known"), so it needs its own build.
+#   illumos is likewise a distinct GOOS from solaris (different ELF/libc linkage) - the solaris binary
+#   is not a safe stand-in, so illumos gets its own build.
 PLATFORMS := \
 	linux/amd64 linux/arm64 \
 	windows/amd64 windows/arm64 \
 	darwin/amd64 darwin/arm64 \
-	freebsd/amd64 netbsd/amd64 openbsd/amd64 solaris/amd64
+	freebsd/amd64 netbsd/amd64 openbsd/amd64 dragonfly/amd64 solaris/amd64 illumos/amd64
 
 .PHONY: all build dist clean
 
